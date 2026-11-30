@@ -102,6 +102,7 @@ Otras variables: `HALLEY_EVIDENCIA`, `HALLEY_SWIPL`, `HALLEY_PROLOG_MAIN`, `HALL
     preguntar quien_pudo_estar ALM 01:50 02:00  pregunta a Prolog
     avisar quien_pudo_estar ALM 01:50 02:00     pregunta y pide alerta si cambia
     json {"tipo":"quien_pudo_usar","tarjeta":"LP-04","hora":"01:39:47"}
+    modo corregida | modo original              con o sin las correcciones de C5
     suscripciones | cancelar <id> | estado | salir
 
 ## Protocolo (TCP 7004, una línea JSON UTF-8 por mensaje)
@@ -111,6 +112,7 @@ Otras variables: `HALLEY_EVIDENCIA`, `HALLEY_SWIPL`, `HALLEY_PROLOG_MAIN`, `HALL
 | `{"op":"hola","investigador":"ana"}` (siempre primero) | `version`, `huella`, `suscripciones` |
 | `{"op":"linea_de_tiempo","desde":"01:30","hasta":"02:00"}` (`desde`, `hasta` y `fuente` son opcionales) | `eventos` ordenados por hora |
 | `{"op":"preguntar","pregunta":{...},"avisar":true}` | `consulta`, `version`, `huella`, `veredicto`, `respuesta` (la de C2), `suscripcion` |
+| `{"op":"preguntar","pregunta":{...},"evidencia":"corregida"}` (también en `linea_de_tiempo`) | igual, con la evidencia corregida por C5 (ver `README_C5.md`) |
 | `{"op":"suscripciones"}` / `{"op":"cancelar","suscripcion":"<id>"}` / `{"op":"estado"}` | |
 
 Cada respuesta trae `"ok"`; si es `false`, trae `"error"`. Cada petición puede traer
