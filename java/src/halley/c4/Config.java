@@ -11,6 +11,7 @@ public record Config(
         Path carpetaTrabajo,   // salida/c4: instantáneas de evidencia
         String swipl,          // ejecutable de SWI-Prolog
         Path prologMain,       // PROLOG/main.pl (C2)
+        String informe,        // ejecutable del informe del caso (C6)
         String ip,
         int puerto,
         boolean usarBase,
@@ -27,6 +28,7 @@ public record Config(
                 Path.of(entorno("HALLEY_C4_CARPETA", "salida/c4")).toAbsolutePath(),
                 entorno("HALLEY_SWIPL", "swipl"),
                 Path.of(entorno("HALLEY_PROLOG_MAIN", "PROLOG/main.pl")).toAbsolutePath(),
+                entorno("HALLEY_INFORME", "informe-haskell/bin/informe"),
                 entorno("HALLEY_C4_IP", "127.0.0.1"),
                 Integer.parseInt(entorno("HALLEY_C4_PUERTO", "7004")),
                 !entorno("HALLEY_C4_SIN_BD", "").equals("1"),

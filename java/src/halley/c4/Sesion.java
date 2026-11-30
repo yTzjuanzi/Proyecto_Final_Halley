@@ -26,6 +26,7 @@ import java.util.concurrent.locks.ReentrantLock;
  *   {"op":"suscripciones"}
  *   {"op":"cancelar","suscripcion":"<id>"}
  *   {"op":"estado"}
+ *   {"op":"informe"}                     genera el informe del caso (C6, Haskell) y dice dónde quedó
  *
  * Cada petición puede traer "ref"; la respuesta la devuelve igual, porque las
  * peticiones se atienden en paralelo y las alertas ({"tipo":"alerta",...})
@@ -37,13 +38,15 @@ public final class Sesion implements Canal, Runnable {
     private final Consultas consultas;
     private final Avisos avisos;
     private final Registro registro;
+    private final Config config;
     private BufferedWriter salida;
     private volatile String investigador;
     private boolean recienConectado;
     private final ReentrantLock escribiendo = new ReentrantLock();
 
-    public Sesion(Socket socket, Consultas consultas, Avisos avisos, Registro registro) {
+    public Sesion(Socket socket, Consultas consultas, Avisos avisos, Registro registro, Config config) {
         this.socket = socket;
+        this.config = config;
         this.consultas = consultas;
         this.avisos = avisos;
         this.registro = registro;
@@ -100,6 +103,7 @@ public final class Sesion implements Canal, Runnable {
                 case "suscripciones" -> suscripciones();
                 case "cancelar" -> cancelar(m);
                 case "estado" -> estado();
+                case "informe" -> informe();
                 default -> throw new IllegalArgumentException("operación desconocida: " + op);
             };
             r.put("ok", true);
@@ -189,6 +193,12 @@ public final class Sesion implements Canal, Runnable {
                 "eventos", (long) v.eventos().size(), "eventos_vivos", (long) v.eventosVivos(),
                 "correcciones", c.correcciones(), "huella_corregida", c.huella(),
                 "suscripciones_activas", (long) avisos.cantidad());
+    }
+
+    /** Le pide a C6 el informe del caso, a nombre de este investigador. */
+    private Map<String, Object> informe() throws Exception {
+        Informe.Resultado r = Informe.generar(config, investigador);
+        return Json.objeto("archivo", r.archivo(), "salida", r.salida());
     }
 
     /** Respuestas y alertas pasan por aquí: una línea a la vez, aunque escriban dos hilos. */

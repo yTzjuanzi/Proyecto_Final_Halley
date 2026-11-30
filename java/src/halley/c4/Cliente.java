@@ -22,6 +22,7 @@ import java.util.Map;
  *   avisar <tipo> <datos...>                 pregunta y pide alerta si la respuesta cambia
  *   json {"tipo":...}                        pregunta escrita en JSON
  *   modo original | modo corregida           con qué evidencia responder (C5)
+ *   informe                                  genera el informe del caso (C6)
  *   suscripciones | cancelar <id> | estado | ayuda | salir
  *
  * Las alertas se imprimen en cuanto llegan, aunque el investigador esté escribiendo.
@@ -104,6 +105,10 @@ public final class Cliente {
                     "pregunta", Json.leerObjeto(linea.substring(4).trim()), "avisar", false, "evidencia", evidencia);
             case "suscripciones" -> Json.objeto("op", "suscripciones");
             case "estado" -> Json.objeto("op", "estado");
+            case "informe" -> {
+                System.out.println("  Generando el informe del caso (C6)...");
+                yield Json.objeto("op", "informe");
+            }
             case "cancelar" -> {
                 if (p.length < 2) throw new IllegalArgumentException("uso: cancelar <id de la suscripción>");
                 yield Json.objeto("op", "cancelar", "suscripcion", p[1]);
@@ -163,6 +168,10 @@ public final class Cliente {
                     }
                 }
                 case "cancelar" -> System.out.println("  Suscripción cancelada: " + m.get("suscripcion"));
+                case "informe" -> {
+                    for (Object l : Json.lista(m, "salida")) System.out.println("  " + l);
+                    System.out.println("  Ábralo en el navegador: " + m.get("archivo"));
+                }
                 default -> System.out.println("  " + Json.escribir(m));
             }
         }
@@ -194,6 +203,7 @@ public final class Cliente {
                   avisar <tipo> <datos...>      igual, y avisa si la respuesta cambia
                   json {...}                    pregunta escrita en JSON
                   modo original | modo corregida   evidencia con o sin las correcciones (C5)
+                  informe                       genera el informe del caso (C6)
                   suscripciones | cancelar <id> | estado | salir
                 Tipos: donde_pudo_estar persona hora | quien_pudo_estar modulo desde hasta |
                        recorrido_posible desde hasta minutos | recorrido_sin_registro desde hasta minutos hora |

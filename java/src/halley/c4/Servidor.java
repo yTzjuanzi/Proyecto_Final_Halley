@@ -60,7 +60,7 @@ public final class Servidor {
             System.out.printf("[c4] escuchando investigadores en %s:%d%n", config.ip(), config.puerto());
             while (true) {
                 Socket s = servidor.accept();
-                Thread.ofVirtual().name("c4-sesion").start(new Sesion(s, consultas, avisos, registro));
+                Thread.ofVirtual().name("c4-sesion").start(new Sesion(s, consultas, avisos, registro, config));
             }
         }
     }
