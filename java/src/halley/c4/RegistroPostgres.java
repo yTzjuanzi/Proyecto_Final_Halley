@@ -47,8 +47,9 @@ public final class RegistroPostgres implements Registro {
             investigador(c, investigador);
             respuesta(c, r.evidencia().huella(), r.pregunta(), r.respuesta());
             try (PreparedStatement st = c.prepareStatement("""
-                    INSERT INTO c4_consulta (id, investigador, pregunta, version_evidencia, huella, clave, recibida_en)
-                    VALUES (?, ?, ?::jsonb, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING""")) {
+                    INSERT INTO c4_consulta (id, investigador, pregunta, version_evidencia, huella, clave,
+                                             recibida_en, modo, correcciones_hasta)
+                    VALUES (?, ?, ?::jsonb, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING""")) {
                 st.setString(1, id);
                 st.setString(2, investigador);
                 st.setString(3, r.pregunta().clave());
@@ -56,6 +57,8 @@ public final class RegistroPostgres implements Registro {
                 st.setString(5, r.evidencia().huella());
                 st.setString(6, r.pregunta().clave());
                 st.setTimestamp(7, Timestamp.from(ahora));
+                st.setString(8, r.evidencia().modo().texto());
+                st.setLong(9, r.evidencia().correcciones());
                 st.executeUpdate();
             }
         }));

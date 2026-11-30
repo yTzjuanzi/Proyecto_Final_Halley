@@ -22,6 +22,7 @@ import java.util.concurrent.locks.ReentrantLock;
  *   {"op":"hola","investigador":"ana"}
  *   {"op":"linea_de_tiempo","desde":"01:30","hasta":"02:00"}          (desde/hasta/fuente opcionales)
  *   {"op":"preguntar","pregunta":{"tipo":"quien_pudo_estar","modulo":"ALM","desde":"01:50","hasta":"02:00"},"avisar":true}
+ *   {"op":"preguntar","pregunta":{...},"evidencia":"corregida"}          (con las correcciones de C5)
  *   {"op":"suscripciones"}
  *   {"op":"cancelar","suscripcion":"<id>"}
  *   {"op":"estado"}
@@ -125,7 +126,7 @@ public final class Sesion implements Canal, Runnable {
     }
 
     private Map<String, Object> lineaDeTiempo(Map<String, Object> m) {
-        Instantanea ev = consultas.vigente();
+        Instantanea ev = consultas.vigente(Modo.desde(Json.texto(m, "evidencia")));
         long desde = m.get("desde") == null ? Long.MIN_VALUE : ev.horaDelCaso(Json.texto(m, "desde"));
         long hasta = m.get("hasta") == null ? Long.MAX_VALUE : ev.horaDelCaso(Json.texto(m, "hasta"));
         if (desde > hasta) throw new IllegalArgumentException("\"desde\" es posterior a \"hasta\"");
@@ -136,21 +137,29 @@ public final class Sesion implements Canal, Runnable {
             eventos.add(Json.objeto(
                     "id", e.get("id"), "fuente", e.get("fuente"), "canal", e.get("canal"),
                     "tipo", e.get("tipo"), "nominal", e.get("nominal"), "precision", e.get("precision"),
-                    "original", e.get("original")));
+                    "original", e.get("original"), "correcciones", e.get("correcciones")));
         }
-        return Json.objeto("version", ev.version(), "huella", ev.huella(),
+        return Json.objeto("version", ev.version(), "evidencia", ev.modo().texto(),
+                "correcciones", ev.correcciones(), "huella", ev.huella(),
                 "cantidad", (long) eventos.size(), "eventos", eventos);
     }
 
     private Map<String, Object> preguntar(Map<String, Object> m) throws Exception {
         Pregunta p = Pregunta.desdeJson(Json.comoObjeto(m.get("pregunta")));
-        Consultas.Resultado r = consultas.preguntar(p);
+        Modo modo = Modo.desde(Json.texto(m, "evidencia"));
+        boolean avisar = Boolean.TRUE.equals(m.get("avisar"));
+        if (avisar && modo == Modo.CORREGIDA) {
+            throw new IllegalArgumentException("las alertas solo se ofrecen sobre la evidencia original");
+        }
+        Consultas.Resultado r = consultas.preguntar(p, modo);
         String idConsulta = UUID.randomUUID().toString();
         registro.consulta(idConsulta, investigador, r);
-        Suscripcion s = Boolean.TRUE.equals(m.get("avisar")) ? avisos.suscribir(investigador, r, idConsulta) : null;
+        Suscripcion s = avisar ? avisos.suscribir(investigador, r, idConsulta) : null;
         return Json.objeto(
                 "consulta", idConsulta,
                 "pregunta", p.aJson(),
+                "evidencia", modo.texto(),
+                "correcciones", r.evidencia().correcciones(),
                 "version", r.evidencia().version(),
                 "huella", r.evidencia().huella(),
                 "veredicto", r.respuesta().veredicto(),
@@ -174,9 +183,11 @@ public final class Sesion implements Canal, Runnable {
     }
 
     private Map<String, Object> estado() {
-        Instantanea v = consultas.vigente();
+        Instantanea v = consultas.vigente(Modo.ORIGINAL);
+        Instantanea c = consultas.vigente(Modo.CORREGIDA);
         return Json.objeto("version", v.version(), "huella", v.huella(),
                 "eventos", (long) v.eventos().size(), "eventos_vivos", (long) v.eventosVivos(),
+                "correcciones", c.correcciones(), "huella_corregida", c.huella(),
                 "suscripciones_activas", (long) avisos.cantidad());
     }
 

@@ -21,6 +21,7 @@ import java.util.Map;
  *   preguntar <tipo> <datos...>              por ejemplo: preguntar quien_pudo_estar ALM 01:50 02:00
  *   avisar <tipo> <datos...>                 pregunta y pide alerta si la respuesta cambia
  *   json {"tipo":...}                        pregunta escrita en JSON
+ *   modo original | modo corregida           con qué evidencia responder (C5)
  *   suscripciones | cancelar <id> | estado | ayuda | salir
  *
  * Las alertas se imprimen en cuanto llegan, aunque el investigador esté escribiendo.
@@ -28,6 +29,7 @@ import java.util.Map;
 public final class Cliente {
 
     private int siguienteRef = 1;
+    private String evidencia = "original";     // modo original | modo corregida
 
     public static void main(String[] args) throws Exception {
         if (args.length < 1) {
@@ -79,18 +81,27 @@ public final class Cliente {
         String c = p[0].toLowerCase();
         return switch (c) {
             case "ayuda" -> { ayuda(); yield null; }
+            case "modo" -> {
+                if (p.length < 2 || !(p[1].equals("original") || p[1].equals("corregida"))) {
+                    throw new IllegalArgumentException("uso: modo original | modo corregida");
+                }
+                evidencia = p[1];
+                System.out.println("  Desde ahora las preguntas y la línea de tiempo usan la evidencia " + evidencia + ".");
+                System.out.print("> ");
+                yield null;
+            }
             case "tiempo" -> {
-                Map<String, Object> m = Json.objeto("op", "linea_de_tiempo");
+                Map<String, Object> m = Json.objeto("op", "linea_de_tiempo", "evidencia", evidencia);
                 if (p.length >= 3) { m.put("desde", p[1]); m.put("hasta", p[2]); }
                 yield m;
             }
             case "preguntar", "avisar" -> {
                 if (p.length < 2) throw new IllegalArgumentException("falta el tipo de pregunta. Tipos: " + Pregunta.FORMAS.keySet());
                 yield Json.objeto("op", "preguntar", "pregunta", Pregunta.posicional(p[1], Arrays.copyOfRange(p, 2, p.length)).aJson(),
-                        "avisar", c.equals("avisar"));
+                        "avisar", c.equals("avisar"), "evidencia", evidencia);
             }
             case "json" -> Json.objeto("op", "preguntar",
-                    "pregunta", Json.leerObjeto(linea.substring(4).trim()), "avisar", false);
+                    "pregunta", Json.leerObjeto(linea.substring(4).trim()), "avisar", false, "evidencia", evidencia);
             case "suscripciones" -> Json.objeto("op", "suscripciones");
             case "estado" -> Json.objeto("op", "estado");
             case "cancelar" -> {
@@ -124,7 +135,8 @@ public final class Cliente {
                 case "hola" -> System.out.printf("Conectado como %s. Evidencia versión %s. Suscripciones: %s%n",
                         m.get("investigador"), m.get("version"), m.get("suscripciones"));
                 case "preguntar" -> {
-                    System.out.printf("%n[evidencia versión %s, huella %s]%n", m.get("version"),
+                    System.out.printf("%n[evidencia %s, versión %s%s, huella %s]%n", m.get("evidencia"), m.get("version"),
+                            "corregida".equals(m.get("evidencia")) ? ", " + m.get("correcciones") + " correcciones" : "",
                             String.valueOf(m.get("huella")).substring(0, 12));
                     mostrarRespuesta(Json.comoObjeto(m.get("respuesta")));
                     if (m.get("suscripcion") != null) {
@@ -132,11 +144,13 @@ public final class Cliente {
                     }
                 }
                 case "linea_de_tiempo" -> {
-                    System.out.printf("%nLínea de tiempo (versión %s): %s eventos%n", m.get("version"), m.get("cantidad"));
+                    System.out.printf("%nLínea de tiempo (evidencia %s, versión %s): %s eventos%n",
+                            m.get("evidencia"), m.get("version"), m.get("cantidad"));
                     for (Object o : Json.lista(m, "eventos")) {
                         Map<String, Object> e = Json.comoObjeto(o);
-                        System.out.printf("  %-19s %-11s %-6s %s%n", e.get("nominal"), e.get("fuente"),
-                                e.get("canal"), String.valueOf(e.get("original")).replace('\n', ' '));
+                        String marca = e.get("correcciones") == null ? "" : "  [corregido " + Json.escribir(e.get("correcciones")) + "]";
+                        System.out.printf("  %-19s %-11s %-6s %s%s%n", e.get("nominal"), e.get("fuente"),
+                                e.get("canal"), String.valueOf(e.get("original")).replace('\n', ' '), marca);
                     }
                 }
                 case "suscripciones" -> {
@@ -179,6 +193,7 @@ public final class Cliente {
                   preguntar <tipo> <datos...>   ej.: preguntar quien_pudo_estar ALM 01:50 02:00
                   avisar <tipo> <datos...>      igual, y avisa si la respuesta cambia
                   json {...}                    pregunta escrita en JSON
+                  modo original | modo corregida   evidencia con o sin las correcciones (C5)
                   suscripciones | cancelar <id> | estado | salir
                 Tipos: donde_pudo_estar persona hora | quien_pudo_estar modulo desde hasta |
                        recorrido_posible desde hasta minutos | recorrido_sin_registro desde hasta minutos hora |

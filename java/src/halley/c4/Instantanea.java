@@ -16,6 +16,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import halley.c5.Correccion;
+import halley.c5.Correcciones;
+
 /**
  * La evidencia tal como estaba en un momento: los archivos integrados por C1
  * más los eventos en vivo de C3 hasta cierta versión. Es INMUTABLE.
@@ -25,27 +28,52 @@ import java.util.Map;
  * archivo     = el JSON que lee Prolog (mismo formato que salida/evidencia.json)
  * eventos     = la línea de tiempo, ordenada por hora
  *
+ * modo        = ORIGINAL, o CORREGIDA con las correcciones de C5 hasta "correcciones"
+ *
  * Toda pregunta se responde contra UNA instantánea. Así, dos investigadores
  * que preguntan lo mismo con la misma instantánea reciben la misma respuesta,
  * aunque mientras tanto llegue evidencia nueva.
  */
 public record Instantanea(
         long version,
+        Modo modo,
+        long correcciones,
         String huella,
         Path archivo,
         int eventosVivos,
         long medianocheCaso,
         List<Map<String, Object>> eventos) {
 
-    /** Arma la instantánea y escribe su archivo (si ya existe con esa huella, lo reutiliza). */
+    /** Evidencia original: archivos + eventos en vivo hasta "version". */
     public static Instantanea crear(long version,
                                     Map<String, Object> base,
                                     List<Map<String, Object>> vivos,
+                                    Path carpeta) throws IOException {
+        return crear(version, Modo.ORIGINAL, 0, base, vivos, List.of(), carpeta);
+    }
+
+    /**
+     * Arma la instantánea y escribe su archivo (si ya existe con esa huella, lo reutiliza).
+     * En modo CORREGIDA aplica las correcciones (C5) sobre COPIAS de los eventos.
+     */
+    public static Instantanea crear(long version, Modo modo, long correccionesHasta,
+                                    Map<String, Object> base,
+                                    List<Map<String, Object>> vivos,
+                                    List<Correccion> correcciones,
                                     Path carpeta) throws IOException {
         // Copia superficial: la evidencia base nunca se modifica.
         Map<String, Object> todo = new LinkedHashMap<>(base);
         List<Object> eventos = new ArrayList<>(Json.lista(base, "eventos"));
         eventos.addAll(vivos);
+        if (modo == Modo.CORREGIDA && !correcciones.isEmpty()) {
+            Correcciones.Resultado r = Correcciones.aplicar(eventos, correcciones);
+            eventos = r.eventos();
+            if (!r.anulados().isEmpty()) {
+                List<Object> problemas = new ArrayList<>(Json.lista(base, "problemas"));
+                problemas.addAll(r.anulados());
+                todo.put("problemas", problemas);
+            }
+        }
         todo.put("eventos", eventos);
 
         // La huella depende solo del contenido: dos versiones con los mismos eventos
@@ -70,13 +98,25 @@ public record Instantanea(
         ordenados.sort(Comparator.comparingLong(Instantanea::t0)
                 .thenComparing(m -> String.valueOf(m.get("id"))));
 
-        return new Instantanea(version, huella, archivo, vivos.size(),
+        long hasta = modo == Modo.CORREGIDA ? correccionesHasta : 0;
+        return new Instantanea(version, modo, hasta, huella, archivo, vivos.size(),
                 medianoche(Json.texto(base, "fecha_caso")), List.copyOf(ordenados));
     }
 
     /** La misma evidencia con un número de versión posterior (llegó algo que no se usó). */
     public Instantanea conVersion(long nueva) {
-        return new Instantanea(nueva, huella, archivo, eventosVivos, medianocheCaso, eventos);
+        return conVersion(nueva, correcciones);
+    }
+
+    /** La misma evidencia con otra versión o más correcciones que no cambiaron nada. */
+    public Instantanea conVersion(long nueva, long correccionesHasta) {
+        return new Instantanea(nueva, modo, correccionesHasta, huella, archivo, eventosVivos, medianocheCaso, eventos);
+    }
+
+    /** "versión 372" o "versión 372, corregida hasta la corrección 2". */
+    public String descripcion() {
+        return modo == Modo.ORIGINAL ? "versión " + version
+                                     : "versión " + version + ", corregida hasta la corrección " + correcciones;
     }
 
     public boolean mismaEvidenciaQue(Instantanea otra) {

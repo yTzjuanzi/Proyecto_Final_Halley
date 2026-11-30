@@ -25,14 +25,21 @@ public class FuenteArchivo implements FuenteEvidencia {
         this.carpeta = carpeta;
     }
 
+    /** Con la evidencia base ya leída (por ejemplo, desde la base de datos de C5). */
+    protected FuenteArchivo(Map<String, Object> base, Path carpeta) {
+        this.base = base;
+        this.carpeta = carpeta;
+    }
+
     @Override
     public long ultimaVersion() throws Exception {
         return 0;
     }
 
+    /** Sin base de datos no hay correcciones: la corregida es igual a la original. */
     @Override
-    public Instantanea construir(long version) throws Exception {
-        return soloArchivos();
+    public Instantanea construir(long version, Modo modo, long correccionesHasta) throws Exception {
+        return Instantanea.crear(0, modo, 0, base, List.of(), List.of(), carpeta);
     }
 
     /** Versión 0: la evidencia de C1, sin nada en vivo. */

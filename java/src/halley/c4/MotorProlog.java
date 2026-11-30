@@ -17,12 +17,13 @@ import java.util.concurrent.locks.ReentrantLock;
  * pregunta a la vez; si todos están ocupados se lanza otro (hasta 4). Así, una
  * pregunta lenta no hace esperar a los demás investigadores.
  *
- * Se guardan los grupos de las últimas 3 instantáneas: una pregunta que llegó
- * justo antes de un cambio de versión todavía termina con la suya.
+ * Se guardan los grupos de las últimas 4 instantáneas (original y corregida):
+ * una pregunta que llegó justo antes de un cambio de versión todavía termina
+ * con la suya.
  */
 public final class MotorProlog implements Motor {
 
-    private static final int INSTANTANEAS_MAXIMAS = 3;
+    private static final int INSTANTANEAS_MAXIMAS = 4;     // original y corregida
     private static final int PROCESOS_POR_INSTANTANEA = 4;
     private static final Duration LIMITE = Duration.ofSeconds(20);   // C2 se limita a 10 s
 

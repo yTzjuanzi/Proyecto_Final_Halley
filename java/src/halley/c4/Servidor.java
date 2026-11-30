@@ -27,10 +27,13 @@ public final class Servidor {
     /** Separado de main para poder probarlo con otras fuentes o motores. */
     public static void arrancar(Config config, FuenteEvidencia fuente, Registro registro, Motor motor) throws Exception {
 
-        Instantanea inicial = instantaneaInicial(fuente);
+        Instantanea inicial = instantaneaInicial(fuente, Modo.ORIGINAL);
+        Instantanea corregida = instantaneaInicial(fuente, Modo.CORREGIDA);
         System.out.printf("[c4] evidencia: %s%n", fuente.descripcion());
         System.out.printf("[c4] versión %d, %d eventos (%d en vivo), huella %s%n", inicial.version(),
                 inicial.eventos().size(), inicial.eventosVivos(), inicial.huella().substring(0, 12));
+        System.out.printf("[c4] corregida: %d correcciones, huella %s%n",
+                corregida.correcciones(), corregida.huella().substring(0, 12));
         try {
             motor.preparar(inicial);   // si Prolog falla, se sabe ya y no en la primera pregunta
         } catch (Exception e) {
@@ -38,7 +41,7 @@ public final class Servidor {
             System.err.println("[c4] La línea de tiempo funciona; las preguntas reintentan lanzar Prolog.");
         }
 
-        Consultas consultas = new Consultas(motor, inicial);
+        Consultas consultas = new Consultas(motor, inicial, corregida);
         Avisos avisos = new Avisos(consultas, registro);
         try {
             avisos.restaurar();
@@ -63,13 +66,14 @@ public final class Servidor {
     }
 
     /** Si la base no responde al arrancar, se empieza solo con los archivos (versión 0). */
-    private static Instantanea instantaneaInicial(FuenteEvidencia fuente) throws Exception {
+    private static Instantanea instantaneaInicial(FuenteEvidencia fuente, Modo modo) throws Exception {
         try {
-            return fuente.construir(fuente.ultimaVersion());
+            long correcciones = modo == Modo.CORREGIDA ? fuente.ultimaCorreccion() : 0;
+            return fuente.construir(fuente.ultimaVersion(), modo, correcciones);
         } catch (java.sql.SQLException e) {
             System.err.println("[c4] la base no responde (" + e.getMessage()
                     + "). Se empieza con los archivos; el vigilante reintenta.");
-            if (fuente instanceof FuenteArchivo archivos) return archivos.soloArchivos();
+            if (fuente instanceof FuenteArchivo archivos) return archivos.construir(0, modo, 0);
             throw e;
         }
     }

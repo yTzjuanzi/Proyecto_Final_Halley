@@ -3,7 +3,8 @@ package halley.c4;
 /**
  * Hilo que mira si C3 incorporó evidencia nueva.
  *
- * Cada segundo pregunta la última versión de resultado_vivo. Si creció:
+ * Cada segundo pregunta la última versión de resultado_vivo y la última
+ * corrección de C5. Para cada modo (original y corregida), si algo creció:
  *   1. arma la instantánea nueva (inmutable) y prepara Prolog con ella;
  *   2. solo cuando está lista, la publica (las preguntas nuevas la usan);
  *   3. revisa las suscripciones y envía las alertas.
@@ -48,21 +49,27 @@ public final class Vigilante implements Runnable {
     }
 
     void revisarUnaVez() throws Exception {
-        Instantanea actual = consultas.vigente();
-        long ultima = fuente.ultimaVersion();
-        if (ultima > actual.version()) {
-            Instantanea nueva = fuente.construir(ultima);
-            if (nueva.mismaEvidenciaQue(actual)) {
-                // Llegaron lecturas, pero ninguna se usó (descartadas o duplicadas).
-                consultas.publicar(actual.conVersion(ultima));
-            } else {
-                motor.preparar(nueva);
-                consultas.publicar(nueva);
-                System.out.printf("[c4] evidencia nueva: versión %d, %d eventos en vivo, huella %s%n",
-                        nueva.version(), nueva.eventosVivos(), nueva.huella().substring(0, 12));
-            }
-        }
+        long version = fuente.ultimaVersion();
+        long correccion = fuente.ultimaCorreccion();
+        actualizar(Modo.ORIGINAL, version, 0);
+        actualizar(Modo.CORREGIDA, version, correccion);
         // Siempre: así se reintentan las suscripciones que fallaron en una vuelta anterior.
-        avisos.revisarTodas(consultas.vigente());
+        avisos.revisarTodas(consultas.vigente(Modo.ORIGINAL));
+    }
+
+    /** Arma y publica la instantánea de un modo si llegó evidencia o una corrección nueva. */
+    private void actualizar(Modo modo, long version, long correccion) throws Exception {
+        Instantanea actual = consultas.vigente(modo);
+        if (version <= actual.version() && correccion <= actual.correcciones()) return;
+        Instantanea nueva = fuente.construir(version, modo, correccion);
+        if (nueva.mismaEvidenciaQue(actual)) {
+            // Llegaron lecturas o correcciones, pero no cambiaron nada (descartadas, duplicadas...).
+            consultas.publicar(actual.conVersion(version, nueva.correcciones()));
+            return;
+        }
+        motor.preparar(nueva);
+        consultas.publicar(nueva);
+        System.out.printf("[c4] evidencia %s nueva: %s, %d eventos en vivo, huella %s%n",
+                modo.texto(), nueva.descripcion(), nueva.eventosVivos(), nueva.huella().substring(0, 12));
     }
 }
