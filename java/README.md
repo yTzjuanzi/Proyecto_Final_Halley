@@ -103,6 +103,7 @@ Otras variables: `HALLEY_EVIDENCIA`, `HALLEY_SWIPL`, `HALLEY_PROLOG_MAIN`, `HALL
     avisar quien_pudo_estar ALM 01:50 02:00     pregunta y pide alerta si cambia
     json {"tipo":"quien_pudo_usar","tarjeta":"LP-04","hora":"01:39:47"}
     modo corregida | modo original              con o sin las correcciones de C5
+    informe                                     genera el informe del caso (C6)
     suscripciones | cancelar <id> | estado | salir
 
 ## Protocolo (TCP 7004, una línea JSON UTF-8 por mensaje)
@@ -114,6 +115,7 @@ Otras variables: `HALLEY_EVIDENCIA`, `HALLEY_SWIPL`, `HALLEY_PROLOG_MAIN`, `HALL
 | `{"op":"preguntar","pregunta":{...},"avisar":true}` | `consulta`, `version`, `huella`, `veredicto`, `respuesta` (la de C2), `suscripcion` |
 | `{"op":"preguntar","pregunta":{...},"evidencia":"corregida"}` (también en `linea_de_tiempo`) | igual, con la evidencia corregida por C5 (ver `README_C5.md`) |
 | `{"op":"suscripciones"}` / `{"op":"cancelar","suscripcion":"<id>"}` / `{"op":"estado"}` | |
+| `{"op":"informe"}` | C4 lanza a C6 (Haskell) y devuelve `archivo` y `salida` (ver `informe-haskell/README.md`) |
 
 Cada respuesta trae `"ok"`; si es `false`, trae `"error"`. Cada petición puede traer
 `"ref"` y la respuesta la devuelve igual, porque las peticiones se atienden en paralelo y
