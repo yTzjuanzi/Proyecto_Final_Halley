@@ -14,3 +14,19 @@ java/out/
 *.db
 *.db-wal
 *.db-shm
+
+# --- Halley-7: lo que se genera al ejecutar (no se sube) ---
+salida/
+informes/
+custodia/
+logs/
+evidencias/
+config.local.ps1
+java/out/
+java/lib/
+integrador-haskell/bin/
+integrador-haskell/build/
+informe-haskell/bin/
+informe-haskell/build/
+ingesta-erlang/_build/
+
