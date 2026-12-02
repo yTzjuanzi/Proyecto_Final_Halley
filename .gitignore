@@ -1,0 +1,32 @@
+# Haskell
+integrador-haskell/build/
+integrador-haskell/bin/
+integrador-haskell/dist-newstyle/
+
+# Salidas generadas
+salida/
+
+# Java
+java/out/
+*.class
+
+# Base de datos local
+*.db
+*.db-wal
+*.db-shm
+
+# --- Halley-7: lo que se genera al ejecutar (no se sube) ---
+salida/
+informes/
+custodia/
+logs/
+evidencias/
+config.local.ps1
+java/out/
+java/lib/
+integrador-haskell/bin/
+integrador-haskell/build/
+informe-haskell/bin/
+informe-haskell/build/
+ingesta-erlang/_build/
+
